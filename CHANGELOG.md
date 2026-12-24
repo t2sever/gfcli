@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project aims to follow Semantic Versioning.
 
-## [3.2.2] - 2026-12-24
+## [3.2.2] - 2026-12-25
 
 ### Security
 
@@ -15,11 +15,11 @@ The format is based on Keep a Changelog, and this project aims to follow Semanti
 
 ### Fixed
 
-- Fix font installation on Windows, which failed because of an incompatible `node-powershell` version. The dependency is no longer needed.
+- Fix font installation on Windows, which failed because of an incompatible `node-powershell` version. The dependency is no longer needed, and success is reported only after Windows has registered the font.
 - Fix installs and downloads when the temp folder is on another filesystem, for example a tmpfs `/tmp` on Linux or another drive on Windows.
 - Support families that are published as OpenType (`.otf`) files, such as Material Icons Round.
 - Make `--refresh-cache` download the list even when a valid cache exists.
-- Report unknown variants and list the available ones instead of printing nothing.
+- Report unknown or empty `--variants` values instead of printing nothing, and list the available variants.
 - Print the reason for each failed variant, and still list the variants that succeeded.
 - Report clipboard errors in `gfcli copy`, and exit with code 1 when it fails.
 - Exit immediately after HTTP errors instead of waiting up to 10 seconds.

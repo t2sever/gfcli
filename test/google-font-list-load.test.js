@@ -50,7 +50,7 @@ describe('GoogleFontList loading', () => {
 		expect(requests).toHaveLength(1);
 	});
 
-	it.each(['not json', '{"not":"an array"}'])('rejects invalid data without an error listener: %s', async (payload) => {
+	it.each(['not json', '{"not":"an array"}', '[null]'])('rejects invalid data without an error listener: %s', async (payload) => {
 		const list = new GoogleFontList({ skipInitialLoad: true });
 		const load = list.load();
 		await tick();

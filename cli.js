@@ -38,25 +38,31 @@ const splitFamilies = (familyArgs) =>
 /**
  * Split the comma-separated --variants option into a list
  * @param {string | undefined} value - Raw option value
- * @returns {string[] | false} Variants, or false when none were given
+ * @returns {string[] | false} Variants, or false when the option was omitted
  */
 const splitVariants = (value) => {
-  const variants = (value || "").split(",").map((s) => s.trim()).filter(Boolean);
-  return variants.length > 0 ? variants : false;
+  if (!value) return false;
+  const variants = value.split(",").map((s) => s.trim()).filter(Boolean);
+  if (variants.length === 0) program.error("error: option '--variants' contains no variant");
+  return variants;
 };
 
 /**
  * Keep the variants a font offers and warn about the others
  * @param {GoogleFontInstance} font
  * @param {string[] | false} variants - Requested variants, or false for all
- * @returns {string[] | false}
+ * @returns {Promise<string[] | false>}
  * @throws {Error} If the font offers none of the requested variants
  */
-const selectVariants = (font, variants) => {
+const selectVariants = async (font, variants) => {
   if (!variants) return false;
-  const available = font.getVariants();
+  let available = font.getVariants();
   /** @param {string} variant */
   const isAvailable = (variant) => available.includes(font._normalizeVariant(variant));
+  if (variants.every(isAvailable)) return variants;
+
+  // The cached list can be a day old, so ask the API before rejecting a variant.
+  available = Object.keys(await font._getFileMapAsync());
   const missing = variants.filter((variant) => !isAvailable(variant));
   if (missing.length === 0) return variants;
 
@@ -181,7 +187,7 @@ program
             failCount++;
             continue;
           }
-          const result = await font.saveAtAsync(selectVariants(font, variants), options.dest, format);
+          const result = await font.saveAtAsync(await selectVariants(font, variants), options.dest, format);
           if (result.length === 0) {
             throw new Error(`No font files available for "${term}".`);
           }
@@ -245,7 +251,7 @@ program
             failCount++;
             continue;
           }
-          const result = await font.installAsync(selectVariants(font, variants));
+          const result = await font.installAsync(await selectVariants(font, variants));
           if (result.length === 0) {
             throw new Error(`No font files available for "${term}".`);
           }
@@ -289,24 +295,17 @@ program
     const term = family.join(" ");
     const variants = splitVariants(options.variants);
 
-    fontList.getFontByName(term, (/** @type {Error | null} */ err, /** @type {any} */ filteredList) => {
-      if (err || filteredList.data.length !== 1) {
-        handleMatchError("Copy", term, err);
-        process.exitCode = 1;
-        return;
-      }
+    try {
+      const filteredList = await getFontByNameAsync(term);
       const font = filteredList.getFirst();
-      if (!font) return;
-
-      let url = font.getCssUrl();
-      try {
-        const selected = selectVariants(font, variants);
-        if (selected) url += `:${selected.join(",")}`;
-      } catch (variantErr) {
-        handleMatchError("Copy", term, /** @type {Error} */ (variantErr));
+      if (!font || !filteredList.isSingle()) {
+        handleMatchError("Copy", term, null);
         process.exitCode = 1;
         return;
       }
+
+      const selected = await selectVariants(font, variants);
+      const url = selected ? `${font.getCssUrl()}:${selected.join(",")}` : font.getCssUrl();
 
       ncp.copy(url, (/** @type {Error | null} */ copyErr) => {
         if (copyErr) {
@@ -317,7 +316,10 @@ program
         }
         console.log(pc.green(`"${term}" CSS URL copied to clipboard.`));
       });
-    });
+    } catch (err) {
+      handleMatchError("Copy", term, /** @type {Error} */ (err));
+      process.exitCode = 1;
+    }
   }));
 
 program.parse(process.argv);

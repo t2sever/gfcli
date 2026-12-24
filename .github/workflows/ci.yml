@@ -96,10 +96,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          gfcli install lato -v 100,700
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Installing the same font again must also work
           gfcli install lato -v 100
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $folders = "$env:WINDIR\Fonts", "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
           $font = Get-ChildItem $folders -Filter "Lato-100*" -ErrorAction SilentlyContinue
           if (-not $font) { throw "Lato-100 was not installed" }
           $font.FullName
+          Get-ItemProperty "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts" | Select-Object Lato* | Format-List
           if (Get-ChildItem $env:TEMP -Filter "gfcli-*") { throw "Temp folder was not removed" }

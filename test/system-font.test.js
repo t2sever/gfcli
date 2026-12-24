@@ -152,6 +152,33 @@ describe('SystemFont', () => {
 		expect(fsPromises.rename).toHaveBeenLastCalledWith(partial, '/tmp/dest/TestFont.ttf');
 	});
 
+	it('_move gives each cross-filesystem copy its own staging file', async () => {
+		const copyFile = vi.spyOn(fsPromises, 'copyFile').mockResolvedValue(undefined);
+		const crossDevice = Object.assign(new Error('cross-device link'), { code: 'EXDEV' });
+		fsPromises.rename.mockRejectedValueOnce(crossDevice).mockRejectedValueOnce(crossDevice);
+
+		await Promise.all([
+			systemFont._move('/tmp/gfcli-1/TestFont.ttf', '/tmp/dest'),
+			systemFont._move('/tmp/gfcli-2/TestFont.ttf', '/tmp/dest')
+		]);
+
+		expect(copyFile.mock.calls[0][1]).not.toBe(copyFile.mock.calls[1][1]);
+	});
+
+	it('reports an unconfirmed Windows install as a failure', async () => {
+		const execFile = vi.fn((file, args, options, callback) =>
+			callback(Object.assign(new Error('Command failed'), { stderr: 'Windows did not register the font.' })));
+		const windowsFont = proxyquire('../lib/system-font', {
+			'./request': RequestMock,
+			os: { platform: () => 'win32' },
+			child_process: { execFile }
+		});
+		vi.spyOn(windowsFont, '_saveTmp').mockResolvedValue('/tmp/gfcli-12345/Font.ttf');
+
+		await expect(windowsFont.install('https://example.com/font.ttf', 'Font')).rejects.toThrow('did not register');
+		expect(fsPromises.rm).toHaveBeenCalledWith('/tmp/gfcli-12345', { recursive: true, force: true });
+	});
+
 	it('_getRemoteExtension keeps OpenType files as .otf', () => {
 		expect(systemFont._getRemoteExtension('https://fonts.example.com/icons.otf')).toBe('.otf');
 		expect(systemFont._getRemoteExtension('https://fonts.example.com/font')).toBe('.ttf');
