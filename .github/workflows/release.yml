@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20, 22, 24, 25]
+        node-version: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,9 +59,18 @@ jobs:
       - run: npm ci
 
       - name: Publish to NPM
-        run: npm publish --provenance
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # Prereleases such as v4.0.0-beta.1 must not become @latest.
+          if [[ "$TAG" == *-* ]]; then
+            npm publish --provenance --tag next
+          else
+            npm publish --provenance
+          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

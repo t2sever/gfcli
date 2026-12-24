@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20.x, 22.x, 24.x, 25.x]
+        node-version: [20.x, 22.x, 24.x, 26.x]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -50,3 +50,52 @@ jobs:
         if: matrix.node-version == '24.x'
         run: npm run test:coverage
         continue-on-error: true
+
+  install:
+    name: Install a font (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      GFCLI_NO_UPDATE_NOTIFIER: "1"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.x
+          cache: "npm"
+
+      - name: Install the packed CLI
+        shell: bash
+        run: npm install -g "./$(npm pack --silent)"
+
+      - name: Install on Linux with the temp folder on another filesystem
+        if: runner.os == 'Linux'
+        run: |
+          test "$(stat -c %d /dev/shm)" != "$(stat -c %d "$HOME")"
+          TMPDIR=/dev/shm gfcli install lato -v 100
+          test -s ~/.local/share/fonts/Lato-100.ttf
+          test -z "$(ls -d /dev/shm/gfcli-* 2>/dev/null)"
+
+      - name: Install on macOS
+        if: runner.os == 'macOS'
+        run: |
+          gfcli install lato -v 100
+          test -s ~/Library/Fonts/Lato-100.ttf
+
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          gfcli install lato -v 100
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $folders = "$env:WINDIR\Fonts", "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
+          $font = Get-ChildItem $folders -Filter "Lato-100*" -ErrorAction SilentlyContinue
+          if (-not $font) { throw "Lato-100 was not installed" }
+          $font.FullName
+          if (Get-ChildItem $env:TEMP -Filter "gfcli-*") { throw "Temp folder was not removed" }

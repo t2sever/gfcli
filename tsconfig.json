@@ -27,7 +27,6 @@
     "coverage",
     "test",
     "test-folder",
-    "website",
-    "lib/windows"
+    "website"
   ]
 }

@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project aims to follow Semantic Versioning.
 
+## [3.2.2] - 2026-12-24
+
+### Security
+
+- Pass font paths to PowerShell as data instead of building a command string from them.
+- Reject downloads without a recognized font signature. Previously, content such as an HTML error page was saved as a font.
+- Sanitize file names built from API data.
+- Update development dependencies to resolve all known `npm audit` advisories. Runtime dependencies were not affected.
+
+### Fixed
+
+- Fix font installation on Windows, which failed because of an incompatible `node-powershell` version. The dependency is no longer needed.
+- Fix installs and downloads when the temp folder is on another filesystem, for example a tmpfs `/tmp` on Linux or another drive on Windows.
+- Support families that are published as OpenType (`.otf`) files, such as Material Icons Round.
+- Make `--refresh-cache` download the list even when a valid cache exists.
+- Report unknown variants and list the available ones instead of printing nothing.
+- Print the reason for each failed variant, and still list the variants that succeeded.
+- Report clipboard errors in `gfcli copy`, and exit with code 1 when it fails.
+- Exit immediately after HTTP errors instead of waiting up to 10 seconds.
+- Reject `load()` when the font list is invalid, and emit `error` when the initial download fails, instead of crashing the process.
+- Ignore cached font lists that are empty, malformed, or dated in the future.
+- Remove temporary folders after failed moves and after installs on Windows.
+
+### Changed
+
+- `installAsync()` now tries every variant and rejects with an `AggregateError` that carries partial `results`, like `saveAtAsync()`.
+- Publish only the CLI and library files to npm.
+- Publish prerelease tags under the `next` dist-tag.
+
 ## [3.2.1] - 2026-05-29
 
 ### Fixed

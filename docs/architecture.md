@@ -9,7 +9,7 @@ Google Font CLI acts as a bridge between the [google-webfonts-helper](https://gw
 3. **Processing**: The metadata is parsed into `GoogleFont` objects, which handle the logic for downloading and installing specific font variants.
 4. **Platform-Specific Installation**:
    - **macOS/Linux**: Fonts are copied to the user's font directory.
-   - **Windows**: A small WScript is used to trigger the native Windows font installation process.
+   - **Windows**: PowerShell is used to trigger the native Windows font installation process.
 
 ## Components
 

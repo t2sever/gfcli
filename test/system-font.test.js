@@ -84,14 +84,15 @@ describe('SystemFont', () => {
 		expect(result).toBe('/tmp/gfcli-12345/TestFont.ttf');
 	});
 
-	it('_saveTmp accepts extension fallback when MIME is unavailable', async () => {
+	it('_saveTmp rejects files without a font signature', async () => {
 		mockRequest.getMimeType.mockReturnValue(undefined);
 
 		const savePromise = systemFont._saveTmp('https://example.com/font.woff2', 'TestFont');
 		await new Promise((resolve) => setImmediate(resolve));
 		writeStream.emit('finish');
 
-		await expect(savePromise).resolves.toBe('/tmp/gfcli-12345/TestFont.woff2');
+		await expect(savePromise).rejects.toThrow('Downloaded file is not a supported font.');
+		expect(fsPromises.rm).toHaveBeenCalledWith('/tmp/gfcli-12345', { recursive: true, force: true });
 	});
 
 	it('_saveTmp rejects MIME and extension mismatches and cleans up', async () => {
@@ -133,12 +134,55 @@ describe('SystemFont', () => {
 		await expect(systemFont._move('/tmp/gfcli-12345/TestFont.ttf', '/tmp/dest')).rejects.toThrow('Something went wrong writing the file.');
 	});
 
+	it('_move cleans up the temp directory when the move fails', async () => {
+		fsPromises.rename.mockRejectedValueOnce(new Error('Rename failed'));
+		await expect(systemFont._move('/tmp/gfcli-12345/TestFont.ttf', '/tmp/dest')).rejects.toThrow();
+		expect(fsPromises.rm).toHaveBeenCalledWith('/tmp/gfcli-12345', { recursive: true, force: true });
+	});
+
+	it('_move copies the file when the destination is on another filesystem', async () => {
+		const copyFile = vi.spyOn(fsPromises, 'copyFile').mockResolvedValue(undefined);
+		fsPromises.rename.mockRejectedValueOnce(Object.assign(new Error('cross-device link'), { code: 'EXDEV' }));
+
+		await expect(systemFont._move('/tmp/gfcli-12345/TestFont.ttf', '/tmp/dest')).resolves.toBe('/tmp/dest/TestFont.ttf');
+
+		const partial = copyFile.mock.calls[0][1];
+		expect(copyFile).toHaveBeenCalledWith('/tmp/gfcli-12345/TestFont.ttf', partial);
+		expect(path.dirname(partial)).toBe('/tmp/dest');
+		expect(fsPromises.rename).toHaveBeenLastCalledWith(partial, '/tmp/dest/TestFont.ttf');
+	});
+
+	it('_getRemoteExtension keeps OpenType files as .otf', () => {
+		expect(systemFont._getRemoteExtension('https://fonts.example.com/icons.otf')).toBe('.otf');
+		expect(systemFont._getRemoteExtension('https://fonts.example.com/font')).toBe('.ttf');
+	});
+
+	it('passes the font path to PowerShell as data, not as code', async () => {
+		const execFile = vi.fn((file, args, options, callback) => callback(null, '', ''));
+		const windowsFont = proxyquire('../lib/system-font', {
+			'./request': RequestMock,
+			os: { platform: () => 'win32' },
+			child_process: { execFile }
+		});
+		const tmpPath = '/tmp/$(Start-Process calc)/Font.ttf';
+		vi.spyOn(windowsFont, '_saveTmp').mockResolvedValue(tmpPath);
+
+		await expect(windowsFont.install('https://example.com/font.ttf', 'Font')).resolves.toContain('Powershell');
+
+		const [file, args, options] = execFile.mock.calls[0];
+		expect(file).toBe('powershell.exe');
+		expect(args.join(' ')).not.toContain('Start-Process');
+		expect(options.env.GFCLI_FONT_PATH).toBe(tmpPath);
+		expect(fsPromises.rm).toHaveBeenCalledWith(path.dirname(tmpPath), { recursive: true, force: true });
+	});
+
 	it('_isValidFontFile enforces MIME and extension rules', () => {
 		expect(systemFont._isValidFontFile({ mime: 'application/font-sfnt' }, '.ttf')).toBe(true);
 		expect(systemFont._isValidFontFile({ mime: 'font/ttf' }, '.ttf')).toBe(true);
 		expect(systemFont._isValidFontFile({ mime: 'font/woff2' }, '.woff2')).toBe(true);
 		expect(systemFont._isValidFontFile({ mime: 'font/woff2' }, '.ttf')).toBe(false);
-		expect(systemFont._isValidFontFile(undefined, '.ttf')).toBe(true);
+		expect(systemFont._isValidFontFile({ mime: 'font/otf' }, '.otf')).toBe(true);
+		expect(systemFont._isValidFontFile(undefined, '.ttf')).toBe(false);
 		expect(systemFont._isValidFontFile(undefined, '.pdf')).toBe(false);
 	});
 });
