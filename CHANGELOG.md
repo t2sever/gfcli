@@ -15,7 +15,7 @@ The format is based on Keep a Changelog, and this project aims to follow Semanti
 
 ### Fixed
 
-- Fix font installation on Windows, which failed because of an incompatible `node-powershell` version. The dependency is no longer needed, and success is reported only after Windows has registered the font.
+- Fix font installation on Windows, which failed because of an incompatible `node-powershell` version. The dependency is no longer needed, and success is reported only after Windows has registered the font. Reinstalling a font no longer waits for a hidden dialog.
 - Fix installs and downloads when the temp folder is on another filesystem, for example a tmpfs `/tmp` on Linux or another drive on Windows.
 - Support families that are published as OpenType (`.otf`) files, such as Material Icons Round.
 - Make `--refresh-cache` download the list even when a valid cache exists.

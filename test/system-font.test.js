@@ -179,6 +179,19 @@ describe('SystemFont', () => {
 		expect(fsPromises.rm).toHaveBeenCalledWith('/tmp/gfcli-12345', { recursive: true, force: true });
 	});
 
+	it('explains a Windows install that timed out', async () => {
+		const execFile = vi.fn((file, args, options, callback) =>
+			callback(Object.assign(new Error('Command failed'), { killed: true, stderr: '' })));
+		const windowsFont = proxyquire('../lib/system-font', {
+			'./request': RequestMock,
+			os: { platform: () => 'win32' },
+			child_process: { execFile }
+		});
+		vi.spyOn(windowsFont, '_saveTmp').mockResolvedValue('/tmp/gfcli-12345/Font.ttf');
+
+		await expect(windowsFont.install('https://example.com/font.ttf', 'Font')).rejects.toThrow('may already be installed');
+	});
+
 	it('_getRemoteExtension keeps OpenType files as .otf', () => {
 		expect(systemFont._getRemoteExtension('https://fonts.example.com/icons.otf')).toBe('.otf');
 		expect(systemFont._getRemoteExtension('https://fonts.example.com/font')).toBe('.ttf');
