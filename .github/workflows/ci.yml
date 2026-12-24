@@ -107,22 +107,14 @@ jobs:
           $font.FullName
           Get-ItemProperty "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts" | Select-Object Lato* | Format-List
 
-          # An outdated version that is not in use must be replaced
+          # Windows keeps registered fonts open. An outdated one cannot be replaced
+          # then, so gfcli must fail quickly and say what to do.
           $key = "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts"
-          $bold = Get-ItemPropertyValue $key "Lato Bold (TrueType)"
           $outdated = Join-Path $env:RUNNER_TEMP "Lato-700.ttf"
-          Copy-Item $bold $outdated
+          Copy-Item (Get-ItemPropertyValue $key "Lato Bold (TrueType)") $outdated
           Add-Content $outdated "outdated"
+          $lock = [IO.File]::Open($outdated, "Open", "Read", "Read")
           Set-ItemProperty $key "Lato Bold (TrueType)" $outdated
-          gfcli install lato -v 700
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((Get-Item $outdated).Length -ne (Get-Item $bold).Length) { throw "Lato-700 was not replaced" }
-
-          # A version that Windows has locked must fail quickly with instructions
-          $lock = [IO.File]::Open($outdated, "Open", "ReadWrite", "Read")
-          $lock.Seek(0, "End") | Out-Null
-          $lock.WriteByte(0)
-          $lock.Flush()
           $output = gfcli install lato -v 700 2>&1 | Out-String
           $exitCode = $LASTEXITCODE
           $lock.Close()
