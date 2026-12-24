@@ -110,7 +110,7 @@ jobs:
           # An outdated version that is not in use must be replaced
           $key = "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts"
           $bold = Get-ItemPropertyValue $key "Lato Bold (TrueType)"
-          $outdated = $bold -replace "\.ttf$", "_0.ttf"
+          $outdated = Join-Path $env:RUNNER_TEMP "Lato-700.ttf"
           Copy-Item $bold $outdated
           Add-Content $outdated "outdated"
           Set-ItemProperty $key "Lato Bold (TrueType)" $outdated
