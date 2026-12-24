@@ -108,6 +108,7 @@ describe('Request', () => {
 			redirectResponse.statusCode = 301;
 			redirectResponse.headers = { location: 'https://cdn.example.com/font.ttf' };
 			redirectResponse.resume = vi.fn();
+			redirectResponse.destroy = vi.fn();
 
 			const finalResponse = new EventEmitter();
 			finalResponse.statusCode = 200;
@@ -142,6 +143,7 @@ describe('Request', () => {
 			redirectResponse.statusCode = 302;
 			redirectResponse.headers = { location: 'http://insecure.example.com/font.ttf' };
 			redirectResponse.resume = vi.fn();
+			redirectResponse.destroy = vi.fn();
 
 			const request = new Request('https://example.com/font.ttf');
 
@@ -160,6 +162,7 @@ describe('Request', () => {
 			redirectResponse.statusCode = 301;
 			redirectResponse.headers = { location: 'https://cdn.example.com/font.ttf' };
 			redirectResponse.resume = vi.fn();
+			redirectResponse.destroy = vi.fn();
 
 			const request = new Request('https://example.com/font.ttf');
 			request.redirect = 0;

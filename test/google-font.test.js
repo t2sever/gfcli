@@ -206,6 +206,26 @@ describe('GoogleFont', () => {
 		});
 	});
 
+	it('installAsync keeps the variants that succeeded when another fails', async () => {
+		const font = new GoogleFont({ family: 'Inter' });
+		systemFontMock.install
+			.mockRejectedValueOnce(new Error('disk full'))
+			.mockResolvedValueOnce('/fonts/Inter-700.ttf');
+
+		const promise = font.installAsync(['regular', '700']);
+		pendingRequests[0].emit('success', JSON.stringify({
+			variants: [
+				{ id: 'regular', ttf: 'https://cdn.example.com/inter-regular.ttf' },
+				{ id: '700', ttf: 'https://cdn.example.com/inter-700.ttf' }
+			]
+		}));
+
+		await expect(promise).rejects.toMatchObject({
+			message: 'Failed to install 1 variant(s)',
+			results: [{ family: 'Inter', variant: '700', path: '/fonts/Inter-700.ttf' }]
+		});
+	});
+
 	describe('callback wrappers', () => {
 		it('supports install callback style', () => {
 			const font = new GoogleFont({ family: 'Roboto' });

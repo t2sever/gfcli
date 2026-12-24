@@ -86,6 +86,15 @@ describe('Cache', () => {
 			expect(result).toBeNull();
 		});
 
+		it.each([
+			['a timestamp in the future', { fetchedAt: Date.now() + 60 * 60 * 1000, fonts: [{ family: 'Roboto' }] }],
+			['an empty font list', { fetchedAt: Date.now(), fonts: [] }],
+			['malformed entries', { fetchedAt: Date.now(), fonts: [null] }]
+		])('should return null for %s', async (_name, payload) => {
+			fs.readFile = vi.fn().mockResolvedValue(JSON.stringify(payload));
+			await expect(Cache.readCache()).resolves.toBeNull();
+		});
+
 		it('should return fonts for valid fresh cache', async () => {
 			const fonts = [{ family: 'Roboto' }, { family: 'Open Sans' }];
 			const cacheData = {

@@ -57,7 +57,7 @@ $ gfcli install "Open Sans" -v regular,700
 
 ## Font installation footnote
 In Linux and OSX, the font will be installed in the user's font directory (~/.local/share/fonts for Linux, ~/Library/Fonts for OSX).
-In Windows, due to the fact that font installation require some register modifications, I prefered to create a little WScript (a windows script that use ActiveX windows interface) and spawn a `cscript` process to install the font in a _'windows native way'_.
+In Windows, the font is copied into the system Fonts folder through PowerShell and the Windows Shell, which registers it in the _'windows native way'_.
 
 # Installation
 You can install gfcli using...

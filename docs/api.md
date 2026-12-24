@@ -115,26 +115,17 @@ It's instanced by the populate method of GoogleFontList, called internally by th
 | `lastModified` | String | Last modification date |
 | `subsets` | Array | Available character subsets for the font |
 | `variants` | Array | Available weights (e.g., ['300', 'regular', '700']) |
-| `files` | Object | URLs to font files for each variant |
 
 <a id="google-font-methods"></a>
 #### Public methods
 
-###### `getFamily()` `getCategory()` `getVariants()` `getSubsets()` `getVersion()` `getLastMod()` `getFileList()` `getCssUrl()`
-Method to access to the public properties: it's a better idea use them insteed the properties for a future-proof reason. Maybe someday google will decide to changhe his properties names.
-All returns the type of the property, except `GetLastMod()` that return a new Date instance.
+###### `getFamily()` `getCategory()` `getVariants()` `getCssUrl()`
+Methods to access the public properties. Prefer them over the properties, because the upstream property names may change.
 
-##### `hasVariant(variant)`
-- variant [String] The name of a variant (300, 500, etc);
-- Returns [Boolean] true if the font has that variant, else returns false.
-
-##### `getFiles(variants)`
-- variants [String|Array] A string of the variant or an array with multiple variants.
-- Returns [Boolean] Returns an object with key the requested variant and value the respetive file (or false if the is no file for that variant).
-
-##### `saveAt(variants, destFolder, callback)`
-- variants [String|Array] A string of the variant or an array with multiple variants.
-- destFolder [String] A valid path of the destination folder for the file download.
+##### `saveAt(variants, destFolder, format, callback)`
+- variants [Array|false] An array of variants, or `false` for all variants.
+- destFolder [String] A valid path of the destination folder for the file download. Defaults to the current directory.
+- format [String] Optional: `'ttf'` (default) or `'woff2'`.
 - callback(err, result) [Function] Optional callback with eventually an error obj and and the result Array of Objects.
     - result [Array] An Array containing one object for each downloaded file, with the following properties:
         - _family_: the downloaded font family
@@ -143,18 +134,8 @@ All returns the type of the property, except `GetLastMod()` that return a new Da
 
 Download specified variants of the font in the destination folder directory.
 
-##### `download(variants, callback)`
-- variants [String|Array] A string of the variant or an array with multiple variants.
-- callback(err, result) [Function] Optional callback with eventually an error obj and and the result Array of Objects.
-    - result [Array] An Array containing one object for each downloaded file, with the following properties:
-        - _family_: the downloaded font family
-        - _variant_: the downloaded variant
-        - _path_: the path of the downloaded file
-
-Download specified variants of the font in the current directory (where the script is called).
-
 ##### `install(variants, callback)`
-- variants [String|Array] A string of the variant or an array with multiple variants.
+- variants [Array|false] An array of variants, or `false` for all variants.
 - callback(err, result) [Function] Optional callback with eventually an error obj and and the result Array of Objects.
     - result [Array] An Array containing one object for each installed file, with the following properties:
         - _family_: the installed font family
@@ -164,19 +145,21 @@ Download specified variants of the font in the current directory (where the scri
 Install specified variants of the font. The destination folder depends on the platform used:
 - Linux: _~/.local/share/fonts/_
 - OSX: _~/Library/Fonts/_
-- Windows: The file is not copied into c:\Windows\Fonts, but is used a WScript that install the font invoking the font install windows function.
+- Windows: the font is installed through the Windows Shell, using PowerShell.
+
+`saveAtAsync(variants, destFolder, format)` and `installAsync(variants)` return a Promise with the same result. If some variants fail, the error is an `AggregateError`: `errors` holds the causes and `results` holds the variants that succeeded.
 
 <a id="api-examples"></a>
 ### Examples
 ```js
-var GoogleFontlist = require('google-font-cli');
+var GoogleFontList = require('google-font-cli');
 var fontList = new GoogleFontList();
 
 fontList.on('success', function(){
-	this.searchFontByName('Source Sans Pro', function(err, filteredList) {
+	this.getFontByName('Source Sans 3', function(err, filteredList) {
 		if (err)
 			throw err;
-		filteredList.getFirst().download(['300', '400'], function(err, result){
+		filteredList.getFirst().saveAt(['300', '400'], './fonts', function(err, result){
 			if (err)
 				throw err;
 			result.forEach(function(el, index){

@@ -150,6 +150,7 @@ export interface GoogleFontListInstance {
   downloadList(): Promise<{ fromCache: boolean }>;
   load(forceRefresh?: boolean): Promise<{ fromCache: boolean }>;
   parseRawData(rawData: string): void;
+  _store(list: FontData[]): void;
   populate(list: FontData[]): void;
   clone(): GoogleFontListInstance;
   searchFont(term: string, field: string, callback: FontListCallback): void;
@@ -201,6 +202,8 @@ export interface SystemFontInstance {
   _saveTmp(remoteFile: string, fileName: string): Promise<string>;
   _sanitizeFileName(fileName: string): string;
   _move(oldPath: string, destFolder: string): Promise<string>;
+  _copyAcrossDevices(oldPath: string, newPath: string): Promise<void>;
+  _removeTemp(target: string): Promise<void>;
   _checkDestFolder(destFolder?: string | null | false): Promise<string>;
   _isFolderOk(folder: string): Promise<void>;
   saveAt(remoteFile: string, destFolder: string | false, fileName: string): Promise<string>;
@@ -213,22 +216,6 @@ export interface SystemFontInstance {
 // ============================================================================
 
 declare module 'copy-paste-win32fix' {
-  export function copy(text: string, callback?: () => void): void;
+  export function copy(text: string, callback?: (err: Error | null) => void): void;
   export function paste(callback?: (err: Error | null, text: string) => void): void;
-}
-
-declare module 'node-powershell' {
-  interface PowerShellOptions {
-    executionPolicy?: string;
-    noProfile?: boolean;
-  }
-  
-  class PowerShell {
-    constructor(options?: PowerShellOptions);
-    addCommand(command: string): void;
-    invoke(): Promise<string>;
-    dispose(): void;
-  }
-  
-  export = PowerShell;
 }

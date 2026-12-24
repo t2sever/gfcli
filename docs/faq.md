@@ -8,6 +8,10 @@
 - On Linux/macOS, ensure you have write permissions to your font directory.
 - On Windows, you may need to run your terminal as an Administrator.
 
+### A Different Version Is Installed (Windows)
+**Error**: `a different version is installed and could not be replaced`
+**Solution**: Windows keeps installed fonts open, so an outdated version usually cannot be overwritten. Remove the font in Settings > Fonts, then install it again.
+
 ### Font Not Found
 **Error**: `No results for "Font Name"`
 **Solution**: 

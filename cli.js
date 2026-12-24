@@ -17,7 +17,7 @@ const UpdateNotifier = require("./lib/update-notifier");
 const pjson = require("./package.json");
 
 /** @type {any} */
-const fontList = new GoogleFontList();
+const fontList = new GoogleFontList({ skipInitialLoad: true });
 const program = new Command();
 
 program.option("--refresh-cache", "Refresh the cached Google font list");
@@ -34,6 +34,46 @@ const splitFamilies = (familyArgs) =>
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
+/**
+ * Split the comma-separated --variants option into a list
+ * @param {string | undefined} value - Raw option value
+ * @returns {string[] | false} Variants, or false when the option was omitted
+ */
+const splitVariants = (value) => {
+  if (!value) return false;
+  // PowerShell passes an unquoted 100,700 as "100 700".
+  const variants = value.split(/[\s,]+/).filter(Boolean);
+  if (variants.length === 0) program.error("error: option '--variants' contains no variant");
+  return variants;
+};
+
+/**
+ * Keep the variants a font offers and warn about the others
+ * @param {GoogleFontInstance} font
+ * @param {string[] | false} variants - Requested variants, or false for all
+ * @returns {Promise<string[] | false>}
+ * @throws {Error} If the font offers none of the requested variants
+ */
+const selectVariants = async (font, variants) => {
+  if (!variants) return false;
+  let available = font.getVariants();
+  /** @param {string} variant */
+  const isAvailable = (variant) => available.includes(font._normalizeVariant(variant));
+  if (variants.every(isAvailable)) return variants;
+
+  // The cached list can be a day old, so ask the API before rejecting a variant.
+  available = Object.keys(await font._getFileMapAsync());
+  const missing = variants.filter((variant) => !isAvailable(variant));
+  if (missing.length === 0) return variants;
+
+  const message =
+    `${font.getFamily()} has no variant ${missing.join(", ")}. ` +
+    `Available: ${available.join(", ")}`;
+  if (missing.length === variants.length) throw new Error(message);
+  console.error(pc.yellow(message));
+  return variants.filter(isAvailable);
+};
 
 /**
  * Promisified wrapper for getFontByName
@@ -123,7 +163,7 @@ program
   .option("--woff2", "Download WOFF2 format")
   .action(withUpdateNotification(async (family, options) => {
     const refresh = program.opts().refreshCache;
-    const variants = options.variants ? options.variants.split(",") : false;
+    const variants = splitVariants(options.variants);
     const format = options.woff2 ? "woff2" : "ttf";
     const families = splitFamilies(family);
 
@@ -148,10 +188,15 @@ program
             failCount++;
             continue;
           }
-          const result = await font.saveAtAsync(variants, options.dest, format);
+          const result = await font.saveAtAsync(await selectVariants(font, variants), options.dest, format);
+          if (result.length === 0) {
+            throw new Error(`No font files available for "${term}".`);
+          }
           allResults = allResults.concat(result);
           successCount++;
         } catch (err) {
+          // A partially failed batch still carries the variants that succeeded
+          allResults = allResults.concat(/** @type {any} */ (err).results || []);
           handleMatchError("Download", term, /** @type {Error} */ (err));
           failCount++;
         }
@@ -183,7 +228,7 @@ program
   .option("-v, --variants <variants>", "Variants separated by comma")
   .action(withUpdateNotification(async (family, options) => {
     const refresh = program.opts().refreshCache;
-    const variants = options.variants ? options.variants.split(",") : false;
+    const variants = splitVariants(options.variants);
     const families = splitFamilies(family);
 
     try {
@@ -207,10 +252,15 @@ program
             failCount++;
             continue;
           }
-          const result = await font.installAsync(variants);
+          const result = await font.installAsync(await selectVariants(font, variants));
+          if (result.length === 0) {
+            throw new Error(`No font files available for "${term}".`);
+          }
           allResults = allResults.concat(result);
           successCount++;
         } catch (err) {
+          // A partially failed batch still carries the variants that succeeded
+          allResults = allResults.concat(/** @type {any} */ (err).results || []);
           handleMatchError("Installation", term, /** @type {Error} */ (err));
           failCount++;
         }
@@ -244,23 +294,33 @@ program
     const refresh = program.opts().refreshCache;
     await ensureFontsLoaded(refresh);
     const term = family.join(" ");
-    const variants = options.variants ? options.variants.split(",") : false;
+    const variants = splitVariants(options.variants);
 
-    fontList.getFontByName(term, (/** @type {Error | null} */ err, /** @type {any} */ filteredList) => {
-      if (err || filteredList.data.length !== 1) {
-        handleMatchError("Copy", term, err);
+    try {
+      const filteredList = await getFontByNameAsync(term);
+      const font = filteredList.getFirst();
+      if (!font || !filteredList.isSingle()) {
+        handleMatchError("Copy", term, null);
+        process.exitCode = 1;
         return;
       }
-      const font = filteredList.getFirst();
-      if (!font) return;
-      const url = variants
-        ? `${font.getCssUrl()}:${variants.join(",")}`
-        : font.getCssUrl();
 
-      ncp.copy(url, () => {
+      const selected = await selectVariants(font, variants);
+      const url = selected ? `${font.getCssUrl()}:${selected.join(",")}` : font.getCssUrl();
+
+      ncp.copy(url, (/** @type {Error | null} */ copyErr) => {
+        if (copyErr) {
+          console.error(pc.red(`Could not access the clipboard: ${copyErr.message}`));
+          console.log(url);
+          process.exitCode = 1;
+          return;
+        }
         console.log(pc.green(`"${term}" CSS URL copied to clipboard.`));
       });
-    });
+    } catch (err) {
+      handleMatchError("Copy", term, /** @type {Error} */ (err));
+      process.exitCode = 1;
+    }
   }));
 
 program.parse(process.argv);
@@ -284,6 +344,9 @@ if (program.args.length === 0) {
 function handleMatchError(action, term, err) {
   if (err) {
     console.error(pc.red(err.toString()));
+    if (err instanceof AggregateError) {
+      err.errors.forEach((cause) => console.error(pc.red(`  - ${cause.message}`)));
+    }
   } else {
     console.log(
       pc.bold(pc.red(`${action} failed: unable to find font family "${term}"`))

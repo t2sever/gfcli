@@ -10,7 +10,6 @@ module.exports = defineConfig({
     coverage: {
       provider: 'v8',
       include: ['lib/**/*.js'],
-      exclude: ['lib/windows/**'],
       reporter: ['text', 'lcov', 'html'],
     },
     server: {
