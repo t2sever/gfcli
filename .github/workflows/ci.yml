@@ -106,11 +106,28 @@ jobs:
           if (-not $font) { throw "Lato-100 was not installed" }
           $font.FullName
           Get-ItemProperty "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts" | Select-Object Lato* | Format-List
-          # A different version of an installed font must be replaced
-          $bold = (Get-ChildItem $folders -Filter "Lato-700*" -ErrorAction SilentlyContinue)[0].FullName
-          $size = (Get-Item $bold).Length
-          Add-Content $bold "outdated"
+
+          # An outdated version that is not in use must be replaced
+          $key = "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts"
+          $bold = Get-ItemPropertyValue $key "Lato Bold (TrueType)"
+          $outdated = $bold -replace "\.ttf$", "_0.ttf"
+          Copy-Item $bold $outdated
+          Add-Content $outdated "outdated"
+          Set-ItemProperty $key "Lato Bold (TrueType)" $outdated
           gfcli install lato -v 700
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((Get-Item $bold).Length -ne $size) { throw "Lato-700 was not replaced" }
+          if ((Get-Item $outdated).Length -ne (Get-Item $bold).Length) { throw "Lato-700 was not replaced" }
+
+          # A version that Windows has locked must fail quickly with instructions
+          $lock = [IO.File]::Open($outdated, "Open", "ReadWrite", "Read")
+          $lock.Seek(0, "End") | Out-Null
+          $lock.WriteByte(0)
+          $lock.Flush()
+          $output = gfcli install lato -v 700 2>&1 | Out-String
+          $exitCode = $LASTEXITCODE
+          $lock.Close()
+          $output
+          if ($exitCode -ne 1 -or $output -notmatch "different version is installed") { throw "Locked font was not reported" }
+
           if (Get-ChildItem $env:TEMP -Filter "gfcli-*") { throw "Temp folder was not removed" }
+          exit 0 # The last gfcli call failed on purpose

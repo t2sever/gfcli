@@ -167,7 +167,7 @@ describe('SystemFont', () => {
 
 	it('reports an unconfirmed Windows install as a failure', async () => {
 		const execFile = vi.fn((file, args, options, callback) =>
-			callback(Object.assign(new Error('Command failed'), { stderr: 'Windows did not register the font.' })));
+			callback(Object.assign(new Error('Command failed'), { stderr: 'it was not registered in time.' })));
 		const windowsFont = proxyquire('../lib/system-font', {
 			'./request': RequestMock,
 			os: { platform: () => 'win32' },
@@ -175,7 +175,7 @@ describe('SystemFont', () => {
 		});
 		vi.spyOn(windowsFont, '_saveTmp').mockResolvedValue('/tmp/gfcli-12345/Font.ttf');
 
-		await expect(windowsFont.install('https://example.com/font.ttf', 'Font')).rejects.toThrow('did not register');
+		await expect(windowsFont.install('https://example.com/font.ttf', 'Font')).rejects.toThrow('Windows could not install the font: it was not registered in time.');
 		expect(fsPromises.rm).toHaveBeenCalledWith('/tmp/gfcli-12345', { recursive: true, force: true });
 	});
 
