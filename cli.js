@@ -42,7 +42,8 @@ const splitFamilies = (familyArgs) =>
  */
 const splitVariants = (value) => {
   if (!value) return false;
-  const variants = value.split(",").map((s) => s.trim()).filter(Boolean);
+  // PowerShell passes an unquoted 100,700 as "100 700".
+  const variants = value.split(/[\s,]+/).filter(Boolean);
   if (variants.length === 0) program.error("error: option '--variants' contains no variant");
   return variants;
 };

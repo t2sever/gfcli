@@ -20,6 +20,7 @@ The format is based on Keep a Changelog, and this project aims to follow Semanti
 - Support families that are published as OpenType (`.otf`) files, such as Material Icons Round.
 - Make `--refresh-cache` download the list even when a valid cache exists.
 - Report unknown or empty `--variants` values instead of printing nothing, and list the available variants.
+- Accept `-v regular,700` without quotes in PowerShell, which replaces the comma with a space.
 - Print the reason for each failed variant, and still list the variants that succeeded.
 - Report clipboard errors in `gfcli copy`, and exit with code 1 when it fails.
 - Exit immediately after HTTP errors instead of waiting up to 10 seconds.
