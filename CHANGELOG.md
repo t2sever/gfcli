@@ -8,7 +8,7 @@ The format is based on Keep a Changelog, and this project aims to follow Semanti
 
 ### Security
 
-- Pass font paths to PowerShell as data instead of building a command string from them.
+- Pass font paths to PowerShell as data instead of building a command string from them, and start PowerShell by its absolute path.
 - Reject downloads without a recognized font signature. Previously, content such as an HTML error page was saved as a font.
 - Sanitize file names built from API data.
 - Update development dependencies to resolve all known `npm audit` advisories. Runtime dependencies were not affected.

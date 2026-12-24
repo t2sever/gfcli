@@ -170,7 +170,8 @@ describe('SystemFont', () => {
 		await expect(windowsFont.install('https://example.com/font.ttf', 'Font')).resolves.toContain('Powershell');
 
 		const [file, args, options] = execFile.mock.calls[0];
-		expect(file).toBe('powershell.exe');
+		expect(path.win32.isAbsolute(file)).toBe(true);
+		expect(file).toMatch(/\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$/);
 		expect(args.join(' ')).not.toContain('Start-Process');
 		expect(options.env.GFCLI_FONT_PATH).toBe(tmpPath);
 		expect(fsPromises.rm).toHaveBeenCalledWith(path.dirname(tmpPath), { recursive: true, force: true });
